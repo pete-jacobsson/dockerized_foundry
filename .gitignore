@@ -1,5 +1,6 @@
 .env
 *.local
+cloudflare_spaghetti.md
 foundry_secrets.json
 volumes/foundry_data/**
 !volumes/foundry_data/.gitignore

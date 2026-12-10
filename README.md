@@ -127,8 +127,17 @@ Use this when you **already** have a connector for another hostname (e.g. `app.p
 
 ```text
 Players --HTTPS--> Cloudflare edge <==existing tunnel==> cloudflared (already running)
-                                                          --> http://127.0.0.1:30000 (Foundry container)
+                                                          --> origin URL (see below)
 ```
+
+**Service URL in the dashboard depends on where `cloudflared` runs:**
+
+| `cloudflared` runs on… | Dashboard service URL | Why |
+|------------------------|-------------------------|-----|
+| **The host** (systemd / bare process) | `http://127.0.0.1:30000` | Same loopback as `curl` on the host |
+| **Another Docker stack** (e.g. `wfrp_cloudflared`) | `http://foundry:30000` | `127.0.0.1` inside that container is **not** the host; join Foundry to that stack’s network (`CLOUDFLARE_TUNNEL_DOCKER_NETWORK` in `.env`) |
+
+Symptom of the wrong URL: **local `curl http://127.0.0.1:30000` works, public HTTPS returns 502**.
 
 ### 1. `.env` on this machine
 
@@ -147,7 +156,7 @@ FOUNDRY_HOSTNAME=foundry.petespendstomuchtimeonttrpgs.space
    - **Subdomain:** `foundry`
    - **Domain:** `petespendstomuchtimeonttrpgs.space`
    - **Service type:** HTTP
-   - **URL (Service):** `http://127.0.0.1:30000` — must include `http://` (not bare `127.0.0.1:30000`)
+   - **URL (Service):** `http://foundry:30000` if your connector is the **`wfrp_cloudflared`** container (or any Docker `cloudflared`); `http://127.0.0.1:30000` only if `cloudflared` runs on the host. Must include `http://`.
 
    The connector must run on the **same host** where Docker exposes Foundry on loopback. If `cloudflared` runs on a different machine, use that host’s reachable address instead (unusual for home setups).
 

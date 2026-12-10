@@ -22,8 +22,12 @@ services:
       - source: foundry_secrets
         target: config.json
     restart: unless-stopped
-    networks: [foundry]
-    # Loopback only: your existing cloudflared (or compose profile bundled-tunnel) proxies this.
+    networks:
+      foundry: {}
+      # When CLOUDFLARE_TUNNEL_DOCKER_NETWORK is set, cloudflared (in that network) reaches Foundry by name.
+      tunnel_edge:
+        aliases: [foundry]
+    # Loopback for host debugging; Docker-based cloudflared cannot use 127.0.0.1 (container loopback).
     ports:
       - "127.0.0.1:30000:30000/tcp"
 
@@ -52,6 +56,9 @@ services:
 networks:
   foundry:
     name: foundry_internal
+  tunnel_edge:
+    name: ${CLOUDFLARE_TUNNEL_DOCKER_NETWORK:-foundry_internal}
+    external: ${CLOUDFLARE_TUNNEL_DOCKER_EXTERNAL:-false}
 
 secrets:
   foundry_secrets:
