@@ -1,0 +1,55 @@
+# Foundry VTT over Cloudflare Tunnel (least-resistance public access).
+# Sidecars join the foundry network and are not published to the internet.
+# Copy .env.example → .env and foundry_secrets.json.example → foundry_secrets.json
+
+name: foundry
+
+services:
+  foundry:
+    image: ghcr.io/felddy/foundryvtt:${FOUNDRY_MAJOR:-14}
+    hostname: ${FOUNDRY_CONTAINER_HOSTNAME:-foundry-host}
+    environment:
+      FOUNDRY_HOSTNAME: ${FOUNDRY_HOSTNAME:?set FOUNDRY_HOSTNAME in .env}
+      FOUNDRY_PROXY_PORT: ${FOUNDRY_PROXY_PORT:-443}
+      FOUNDRY_PROXY_SSL: "true"
+      FOUNDRY_IP_DISCOVERY: "false"
+      FOUNDRY_TELEMETRY: ${FOUNDRY_TELEMETRY:-false}
+    volumes:
+      - type: bind
+        source: ./volumes/foundry_data
+        target: /data
+    secrets:
+      - source: foundry_secrets
+        target: config.json
+    restart: unless-stopped
+    networks: [foundry]
+    # Do not publish 30000. Players reach Foundry only through cloudflared.
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run
+    depends_on: [foundry]
+    volumes:
+      - type: bind
+        source: ./volumes/cloudflare_config
+        target: /etc/cloudflared
+        read_only: true
+    restart: unless-stopped
+    networks: [foundry]
+
+  # Example sidecar (uncomment when you add a bridge module):
+  # my-sidecar:
+  #   build: ./modules/my-bridge/sidecar
+  #   environment:
+  #     BRIDGE_SHARED_SECRET: ${MY_BRIDGE_SECRET}
+  #   networks: [foundry]
+  #   restart: unless-stopped
+  #   # No ports: published. Foundry calls http://my-sidecar:8080
+
+networks:
+  foundry:
+    name: foundry_internal
+
+secrets:
+  foundry_secrets:
+    file: ./foundry_secrets.json

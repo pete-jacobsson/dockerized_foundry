@@ -1,0 +1,11 @@
+# Copy to config.yml after creating the tunnel. Set `tunnel` to the tunnel ID
+# printed by: cloudflared tunnel create --credentials-file ./volumes/cloudflare_config/tunnel_creds.json vtt
+# Hostname must match FOUNDRY_HOSTNAME in .env.
+
+tunnel: <tunnel-id>
+credentials-file: /etc/cloudflared/tunnel_creds.json
+
+ingress:
+  - hostname: vtt.example.com
+    service: http://foundry:30000
+  - service: http_status:404

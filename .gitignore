@@ -1,2 +1,8 @@
 .env
 *.local
+foundry_secrets.json
+volumes/foundry_data/**
+!volumes/foundry_data/.gitignore
+volumes/cloudflare_config/tunnel_creds.json
+volumes/cloudflare_config/config.yml
+volumes/cloudflare_config/cert.pem

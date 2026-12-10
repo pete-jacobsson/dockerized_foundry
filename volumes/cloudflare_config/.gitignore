@@ -1,0 +1,6 @@
+tunnel_creds.json
+config.yml
+cert.pem
+*.json
+!config.yml.example
+!.gitignore
