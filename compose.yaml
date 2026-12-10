@@ -23,9 +23,12 @@ services:
         target: config.json
     restart: unless-stopped
     networks: [foundry]
-    # Do not publish 30000. Players reach Foundry only through cloudflared.
+    # Loopback only: your existing cloudflared (or compose profile bundled-tunnel) proxies this.
+    ports:
+      - "127.0.0.1:30000:30000/tcp"
 
   cloudflared:
+    profiles: [bundled-tunnel]
     image: cloudflare/cloudflared:latest
     command: tunnel run
     depends_on: [foundry]

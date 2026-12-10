@@ -13,6 +13,7 @@ Foundry is not redistributed here. The container downloads and licenses it with 
 - [Prerequisites](#prerequisites)
 - [Repository layout](#repository-layout)
 - [Quick start (internet play)](#quick-start-internet-play)
+- [Existing Cloudflare tunnel (dashboard)](#existing-cloudflare-tunnel-dashboard)
 - [Lifecycle scripts](#lifecycle-scripts)
 - [Configuration and secrets](#configuration-and-secrets)
 - [Marketplace and premium content](#marketplace-and-premium-content)
@@ -114,7 +115,62 @@ For that hostname, **bypass cache** and **do not minify JavaScript**. Cached or 
 
 Open `https://<FOUNDRY_HOSTNAME>`. Complete setup, create a world, install modules in the UI.
 
-`compose.yaml` does **not** publish port 30000. That is intentional.
+Foundry binds **`127.0.0.1:30000` only** (not the public internet). Something on the same machine—usually `cloudflared`—must proxy to that address.
+
+Set `TUNNEL_MODE=bundled` in `.env` and use `./scripts/install.sh` with the steps above if compose should run its own `cloudflared` (`docker compose --profile bundled-tunnel up`).
+
+---
+
+## Existing Cloudflare tunnel (dashboard)
+
+Use this when you **already** have a connector for another hostname (e.g. `app.petespendstomuchtimeonttrpgs.space`). One tunnel can serve **many** public hostnames; you do **not** need a second tunnel or the `bundled-tunnel` compose profile.
+
+```text
+Players --HTTPS--> Cloudflare edge <==existing tunnel==> cloudflared (already running)
+                                                          --> http://127.0.0.1:30000 (Foundry container)
+```
+
+### 1. `.env` on this machine
+
+```bash
+TUNNEL_MODE=external
+FOUNDRY_HOSTNAME=foundry.petespendstomuchtimeonttrpgs.space
+```
+
+(`FOUNDRY_HOSTNAME` must match the public hostname you add in Cloudflare so invitation links use HTTPS.)
+
+### 2. Cloudflare Zero Trust dashboard
+
+1. Open [Cloudflare Zero Trust](https://one.dash.cloudflare.com) → **Networks** → **Connectors** → **Cloudflare Tunnels** (wording may be **Tunnels** under Networks).
+2. Open the **same tunnel** that serves `app.…` (status should be **Healthy**; that means `cloudflared` is already running somewhere on your infrastructure).
+3. **Public hostnames** (or **Published applications** / **Add a public hostname**) → **Add a public hostname**:
+   - **Subdomain:** `foundry`
+   - **Domain:** `petespendstomuchtimeonttrpgs.space`
+   - **Service type:** HTTP
+   - **URL (Service):** `http://127.0.0.1:30000` — must include `http://` (not bare `127.0.0.1:30000`)
+
+   The connector must run on the **same host** where Docker exposes Foundry on loopback. If `cloudflared` runs on a different machine, use that host’s reachable address instead (unusual for home setups).
+
+4. Save. Cloudflare usually creates the **DNS** `CNAME` for `foundry.…` automatically. If not, in **DNS** add a CNAME `foundry` → `<tunnel-id>.cfargotunnel.com` (proxied).
+
+No second `cloudflared` install is required if the existing connector is healthy; the new route is pushed to it within a short time.
+
+### 3. Edge settings (same as `app` if shared rules)
+
+For `foundry.petespendstomuchtimeonttrpgs.space`: **cache bypass** and **no JavaScript minify**.
+
+### 4. Start Foundry here
+
+```bash
+./scripts/install.sh
+```
+
+Verify locally: `curl -sI http://127.0.0.1:30000 | head`  
+Then open `https://foundry.petespendstomuchtimeonttrpgs.space`.
+
+### New tunnel from the dashboard only?
+
+You can **Create a tunnel** in the dashboard and run the printed `cloudflared tunnel run --token …` command—but that adds **another** connector process. Prefer **adding a hostname** to the tunnel you already use for `app.…` unless you want isolation or a different host.
 
 ---
 
